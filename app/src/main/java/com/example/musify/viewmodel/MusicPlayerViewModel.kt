@@ -12,6 +12,7 @@ import com.example.musify.data.model.RepeatMode
 import com.example.musify.data.model.Song
 import com.example.musify.data.repository.ApiMusicRepository
 import com.example.musify.data.repository.MusicRepository
+import com.example.musify.player.AudioPlayerEngine
 import com.example.musify.player.MediaPlaybackService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,6 +36,7 @@ class MusicPlayerViewModel(
         MediaPlaybackService.onPlayPauseAction = { togglePlayPause() }
         MediaPlaybackService.onNextAction = { nextSong() }
         MediaPlaybackService.onPreviousAction = { previousSong() }
+        AudioPlayerEngine.onCompletion = { nextSong() }
 
         // Initialize with default queue and first song
         val defaultQueue = MockData.sampleSongs
@@ -67,6 +69,8 @@ class MusicPlayerViewModel(
                 isFavorite = song.isLiked
             )
         }
+        val stream = song.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
+        AudioPlayerEngine.playTrack(stream)
         startPlaybackTimer()
     }
 
@@ -74,8 +78,11 @@ class MusicPlayerViewModel(
         val currentPlaying = _uiState.value.isPlaying
         _uiState.update { it.copy(isPlaying = !currentPlaying) }
         if (!currentPlaying) {
+            val stream = _uiState.value.currentSong?.streamUrl?.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" } ?: ""
+            AudioPlayerEngine.playTrack(stream)
             startPlaybackTimer()
         } else {
+            AudioPlayerEngine.pauseTrack()
             playbackJob?.cancel()
         }
     }
@@ -101,6 +108,8 @@ class MusicPlayerViewModel(
                 isPlaying = true
             )
         }
+        val stream = nextSong.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
+        AudioPlayerEngine.playTrack(stream)
         startPlaybackTimer()
     }
 
@@ -121,11 +130,14 @@ class MusicPlayerViewModel(
                 isPlaying = true
             )
         }
+        val stream = prevSong.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
+        AudioPlayerEngine.playTrack(stream)
         startPlaybackTimer()
     }
 
     fun seekTo(seconds: Float) {
         _uiState.update { it.copy(progressSeconds = seconds.coerceIn(0f, it.durationSeconds)) }
+        AudioPlayerEngine.seekToSeconds(seconds)
     }
 
     fun toggleFavorite() {
