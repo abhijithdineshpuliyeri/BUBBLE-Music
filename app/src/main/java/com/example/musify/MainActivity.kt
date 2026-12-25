@@ -1,5 +1,6 @@
 package com.example.musify
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -8,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.example.musify.player.MediaPlaybackService
 import com.example.musify.ui.navigation.MusifyNavGraph
 import com.example.musify.ui.theme.BubbleMusicTheme
 
@@ -24,12 +26,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         checkAndRequestNotificationPermission()
+        startMediaPlaybackService()
 
         setContent {
             BubbleMusicTheme {
                 MusifyNavGraph()
             }
         }
+    }
+
+    private fun startMediaPlaybackService() {
+        try {
+            val serviceIntent = Intent(this, MediaPlaybackService::class.java)
+            startForegroundService(serviceIntent)
+        } catch (_: Exception) {}
     }
 
     private fun checkAndRequestNotificationPermission() {

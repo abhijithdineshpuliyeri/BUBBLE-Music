@@ -69,20 +69,20 @@ class MusicPlayerViewModel(
                 isFavorite = song.isLiked
             )
         }
-        val stream = song.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
-        AudioPlayerEngine.playTrack(stream)
+        MediaPlaybackService.instance?.updatePlayback(song, true, 0f)
         startPlaybackTimer()
     }
 
     fun togglePlayPause() {
         val currentPlaying = _uiState.value.isPlaying
-        _uiState.update { it.copy(isPlaying = !currentPlaying) }
-        if (!currentPlaying) {
-            val stream = _uiState.value.currentSong?.streamUrl?.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" } ?: ""
-            AudioPlayerEngine.playTrack(stream)
+        val newPlaying = !currentPlaying
+        _uiState.update { it.copy(isPlaying = newPlaying) }
+        val currentSong = _uiState.value.currentSong
+        val progress = _uiState.value.progressSeconds
+        MediaPlaybackService.instance?.updatePlayback(currentSong, newPlaying, progress)
+        if (newPlaying) {
             startPlaybackTimer()
         } else {
-            AudioPlayerEngine.pauseTrack()
             playbackJob?.cancel()
         }
     }
@@ -108,8 +108,7 @@ class MusicPlayerViewModel(
                 isPlaying = true
             )
         }
-        val stream = nextSong.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
-        AudioPlayerEngine.playTrack(stream)
+        MediaPlaybackService.instance?.updatePlayback(nextSong, true, 0f)
         startPlaybackTimer()
     }
 
@@ -130,8 +129,7 @@ class MusicPlayerViewModel(
                 isPlaying = true
             )
         }
-        val stream = prevSong.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
-        AudioPlayerEngine.playTrack(stream)
+        MediaPlaybackService.instance?.updatePlayback(prevSong, true, 0f)
         startPlaybackTimer()
     }
 

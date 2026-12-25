@@ -361,7 +361,8 @@ private fun MainAppLayout(
                 onQueueClick = { playerViewModel.openQueueSheet() },
                 onAddToPlaylistClick = { playerViewModel.openAddToPlaylistSheet() },
                 onLyricsClick = { playerViewModel.openLyricsSheet() },
-                onSleepClick = { playerViewModel.openSleepBubble() }
+                onSleepClick = { playerViewModel.openSleepBubble() },
+                onSongSelected = { song -> playerViewModel.playSong(song, playbackState.queue) }
             )
         }
 

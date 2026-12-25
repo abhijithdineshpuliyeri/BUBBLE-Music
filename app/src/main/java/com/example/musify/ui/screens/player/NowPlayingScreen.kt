@@ -3,7 +3,6 @@ package com.example.musify.ui.screens.player
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,12 +21,16 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -40,14 +43,17 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,10 +70,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import coil.compose.AsyncImage
+import com.example.musify.data.mock.MockData
 import com.example.musify.data.model.PlaybackUiState
 import com.example.musify.data.model.RepeatMode
+import com.example.musify.data.model.Song
 import com.example.musify.ui.theme.AlmostBlack
 import com.example.musify.ui.theme.BgGradientEnd
 import com.example.musify.ui.theme.BgGradientMiddle
@@ -75,11 +82,15 @@ import com.example.musify.ui.theme.BgGradientStart
 import com.example.musify.ui.theme.PureWhite
 import com.example.musify.ui.theme.SoftGlassShadow
 import com.example.musify.ui.theme.SoftGrey
+import com.example.musify.ui.theme.TranslucentCardBg
 import com.example.musify.ui.theme.TranslucentGlassBorder
 import com.example.musify.ui.theme.YellowGolden
+import com.example.musify.ui.theme.YellowLightLemon
 import com.example.musify.ui.theme.YellowSoftPastel
 import com.example.musify.ui.theme.YellowWarm
+import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingScreen(
     playbackState: PlaybackUiState,
@@ -95,14 +106,16 @@ fun NowPlayingScreen(
     onAddToPlaylistClick: () -> Unit,
     onLyricsClick: () -> Unit,
     onSleepClick: () -> Unit = {},
+    onSongSelected: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val song = playbackState.currentSong ?: return
+    var showOptionsMenu by remember { mutableStateOf(false) }
 
     val animatedHeartScale by animateFloatAsState(
-        targetValue = if (playbackState.isFavorite) 1.2f else 1.0f,
-        animationSpec = tween(300),
-        label = "heartAnim"
+        targetValue = if (playbackState.isFavorite) 1.25f else 1.0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "heartScale"
     )
 
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -184,11 +197,12 @@ fun NowPlayingScreen(
                     .clip(RoundedCornerShape(3.dp))
                     .background(AlmostBlack.copy(alpha = 0.25f))
             )
-            // 1. Top Bar: Collapse Button, Title & Options
+
+            // 1. Top Bar: Collapse Button, Title & 3-Dot Options Menu
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -219,7 +233,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                IconButton(onClick = onAddToPlaylistClick) {
+                IconButton(onClick = { showOptionsMenu = true }) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "More Options",
@@ -228,13 +242,13 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // 2. Large Album Artwork with Liquid Glass Frame
-            val artShape = RoundedCornerShape(32.dp)
+            val artShape = RoundedCornerShape(28.dp)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.85f)
+                    .fillMaxWidth(0.78f)
                     .aspectRatio(1f)
                     .shadow(16.dp, artShape, ambientColor = SoftGlassShadow, spotColor = SoftGlassShadow)
                     .clip(artShape)
@@ -247,12 +261,12 @@ fun NowPlayingScreen(
                     contentDescription = song.title,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(26.dp)),
+                        .clip(RoundedCornerShape(22.dp)),
                     contentScale = ContentScale.Crop
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             // 3. Song Details & Favorite Heart
             Row(
@@ -264,7 +278,7 @@ fun NowPlayingScreen(
                     Text(
                         text = song.title,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         color = AlmostBlack,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -272,7 +286,7 @@ fun NowPlayingScreen(
                     Text(
                         text = song.artist,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         color = SoftGrey,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -292,14 +306,10 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             // Liquid Glass Audio Visualizer
             com.example.musify.ui.components.BubbleAudioVisualizer(
                 isPlaying = playbackState.isPlaying
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
 
             // 4. Interactive Progress Slider & Timers
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -331,12 +341,10 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 5. Main Control Row: Shuffle, Prev, Play/Pause, Next, Repeat
+            // 5. Main Control Row: Shuffle, -5s Rewind, Prev, Play/Pause, Next, +5s Forward, Repeat
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onShuffleClick) {
@@ -344,7 +352,19 @@ fun NowPlayingScreen(
                         imageVector = Icons.Default.Shuffle,
                         contentDescription = "Shuffle",
                         tint = if (playbackState.isShuffleEnabled) YellowGolden else SoftGrey,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                // 5 sec Backward
+                IconButton(onClick = {
+                    onSeek((playbackState.progressSeconds - 5f).coerceAtLeast(0f))
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.FastRewind,
+                        contentDescription = "Rewind 5s",
+                        tint = AlmostBlack,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
 
@@ -353,14 +373,14 @@ fun NowPlayingScreen(
                         imageVector = Icons.Default.SkipPrevious,
                         contentDescription = "Previous",
                         tint = AlmostBlack,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                 }
 
                 // Play / Pause Glass Circle
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
+                        .size(62.dp)
                         .clip(CircleShape)
                         .background(YellowWarm)
                         .border(2.dp, PureWhite, CircleShape)
@@ -372,7 +392,7 @@ fun NowPlayingScreen(
                         imageVector = if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
                         tint = AlmostBlack,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(34.dp)
                     )
                 }
 
@@ -381,53 +401,110 @@ fun NowPlayingScreen(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = "Next",
                         tint = AlmostBlack,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+
+                // 5 sec Forward
+                IconButton(onClick = {
+                    onSeek((playbackState.progressSeconds + 5f).coerceAtMost(playbackState.durationSeconds))
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.FastForward,
+                        contentDescription = "Forward 5s",
+                        tint = AlmostBlack,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
 
                 IconButton(onClick = onRepeatClick) {
-                    val repeatIcon = when (playbackState.repeatMode) {
-                        RepeatMode.ONE -> Icons.Default.RepeatOne
-                        else -> Icons.Default.Repeat
-                    }
                     Icon(
-                        imageVector = repeatIcon,
+                        imageVector = when (playbackState.repeatMode) {
+                            RepeatMode.ONE -> Icons.Default.RepeatOne
+                            else -> Icons.Default.Repeat
+                        },
                         contentDescription = "Repeat",
                         tint = if (playbackState.repeatMode != RepeatMode.OFF) YellowGolden else SoftGrey,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            // Related Music Field (More like this)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Related Music 🎧",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = AlmostBlack,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                val relatedSongs = remember(song) {
+                    MockData.sampleSongs.filter { it.id != song.id && it.genre.equals(song.genre, true) }.ifEmpty {
+                        MockData.sampleSongs.filter { it.id != song.id }.take(3)
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(relatedSongs) { relSong ->
+                        val cardShape = RoundedCornerShape(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .width(120.dp)
+                                .clip(cardShape)
+                                .background(TranslucentCardBg)
+                                .border(1.dp, TranslucentGlassBorder, cardShape)
+                                .clickable { onSongSelected?.invoke(relSong) }
+                                .padding(8.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                AsyncImage(
+                                    model = relSong.coverUrl,
+                                    contentDescription = relSong.title,
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .clip(RoundedCornerShape(10.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = relSong.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = AlmostBlack,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = relSong.artist,
+                                    fontSize = 10.sp,
+                                    color = SoftGrey,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
-            // 6. Bottom Auxiliary Toolbar: Add to Playlist, Lyrics, Queue
+            // 6. Bottom Auxiliary Toolbar: Lyrics & Queue only (Add to Playlist and Sleep moved to 3-dot menu)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
                     .background(PureWhite.copy(alpha = 0.75f))
                     .border(1.dp, TranslucentGlassBorder, RoundedCornerShape(24.dp))
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.clickable { onAddToPlaylistClick() },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = AlmostBlack)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Add", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AlmostBlack)
-                }
-
                 Row(
                     modifier = Modifier.clickable { onLyricsClick() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(imageVector = Icons.Default.Subtitles, contentDescription = null, tint = AlmostBlack)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Lyrics", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AlmostBlack)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Lyrics", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AlmostBlack)
                 }
 
                 Row(
@@ -435,17 +512,65 @@ fun NowPlayingScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = AlmostBlack)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Queue", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AlmostBlack)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Queue", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AlmostBlack)
                 }
+            }
+        }
 
-                Row(
-                    modifier = Modifier.clickable { onSleepClick() },
-                    verticalAlignment = Alignment.CenterVertically
+        // 3-Dot Options Menu Modal Sheet (Order: Add to playlist, Sleep)
+        if (showOptionsMenu) {
+            ModalBottomSheet(
+                onDismissRequest = { showOptionsMenu = false },
+                containerColor = BgGradientStart,
+                scrimColor = AlmostBlack.copy(alpha = 0.4f),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Bedtime, contentDescription = null, tint = AlmostBlack)
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "Sleep", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AlmostBlack)
+                    Text(text = "Player Options", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = AlmostBlack)
+
+                    // 1. Add to playlist
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(YellowLightLemon.copy(alpha = 0.8f))
+                            .clickable {
+                                showOptionsMenu = false
+                                onAddToPlaylistClick()
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = AlmostBlack)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(text = "Add to playlist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AlmostBlack)
+                    }
+
+                    // 2. Sleep
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(YellowLightLemon.copy(alpha = 0.8f))
+                            .clickable {
+                                showOptionsMenu = false
+                                onSleepClick()
+                            }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(imageVector = Icons.Default.Bedtime, contentDescription = null, tint = AlmostBlack)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(text = "Sleep", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AlmostBlack)
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }

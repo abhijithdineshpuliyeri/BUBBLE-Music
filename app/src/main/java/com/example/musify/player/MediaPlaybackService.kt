@@ -32,6 +32,7 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     private lateinit var notificationManager: MediaNotificationManager
     private var mediaPlayer: MediaPlayer? = null
     private var currentSongId: String? = null
+    private var isPrepared = false
 
     private val mediaControlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -107,6 +108,10 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     }
 
     private fun initMediaPlayer() {
+        try {
+            mediaPlayer?.release()
+        } catch (_: Exception) {}
+
         mediaPlayer = MediaPlayer().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
@@ -114,8 +119,20 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .build()
             )
+            setOnPreparedListener { mp ->
+                isPrepared = true
+                try {
+                    val vol = SleepTimerManager.volumeFactor.value
+                    mp.setVolume(vol, vol)
+                    mp.start()
+                } catch (_: Exception) {}
+            }
             setOnCompletionListener {
                 onNextAction?.invoke()
+            }
+            setOnErrorListener { _, _, _ ->
+                isPrepared = false
+                true
             }
         }
     }
@@ -144,28 +161,29 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
                 .build()
             mediaSession.setMetadata(metadata)
 
+            val streamUrl = song.streamUrl.ifBlank { "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" }
+
             // Audio Stream Handling
-            if (song.streamUrl.isNotBlank()) {
-                if (currentSongId != song.id) {
-                    currentSongId = song.id
+            if (currentSongId != song.id) {
+                currentSongId = song.id
+                isPrepared = false
+                try {
+                    if (mediaPlayer == null) initMediaPlayer()
+                    mediaPlayer?.reset()
+                    mediaPlayer?.setDataSource(streamUrl)
+                    mediaPlayer?.prepareAsync()
+                } catch (_: Exception) {
+                    isPrepared = false
+                }
+            } else {
+                if (isPrepared) {
                     try {
-                        mediaPlayer?.reset()
-                        mediaPlayer?.setDataSource(song.streamUrl)
-                        mediaPlayer?.prepareAsync()
-                        mediaPlayer?.setOnPreparedListener { mp ->
-                            if (isPlaying) mp.start()
+                        if (isPlaying && mediaPlayer?.isPlaying == false) {
+                            mediaPlayer?.start()
+                        } else if (!isPlaying && mediaPlayer?.isPlaying == true) {
+                            mediaPlayer?.pause()
                         }
                     } catch (_: Exception) {}
-                } else {
-                    if (isPlaying) {
-                        if (mediaPlayer?.isPlaying == false) {
-                            try { mediaPlayer?.start() } catch (_: Exception) {}
-                        }
-                    } else {
-                        if (mediaPlayer?.isPlaying == true) {
-                            try { mediaPlayer?.pause() } catch (_: Exception) {}
-                        }
-                    }
                 }
             }
         }
@@ -174,7 +192,18 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
         val vol = SleepTimerManager.volumeFactor.value
         mediaPlayer?.setVolume(vol, vol)
 
-        notificationManager.showNotification(song, isPlaying)
+        val notification = notificationManager.buildNotification(song, isPlaying)
+        if (isPlaying) {
+            startForeground(MediaNotificationManager.NOTIFICATION_ID, notification)
+        } else {
+            stopForeground(STOP_FOREGROUND_DETACH)
+            notificationManager.showNotification(song, isPlaying)
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        // Keep media notification active when app is swiped away
     }
 
     override fun onGetRoot(

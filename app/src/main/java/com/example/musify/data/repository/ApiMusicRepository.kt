@@ -24,22 +24,22 @@ class ApiMusicRepository : MusicRepository {
     private val customPlaylists = MutableStateFlow(MockData.samplePlaylists)
 
     override fun getTrendingSongs(): Flow<List<Song>> = flow {
-        val songs = fetchApiSongs("trending music pop hits")
+        val songs = fetchApiSongs("youtube music global chart hits")
         emit(songs.ifEmpty { MockData.sampleSongs })
     }.flowOn(Dispatchers.IO)
 
     override fun getRecommendedSongs(): Flow<List<Song>> = flow {
-        val songs = fetchApiSongs("chill acoustics lo fi")
+        val songs = fetchApiSongs("lofi hip hop chill beats")
         emit(songs.ifEmpty { MockData.sampleSongs })
     }.flowOn(Dispatchers.IO)
 
     override fun getRecentlyPlayedSongs(): Flow<List<Song>> = flow {
-        val songs = fetchApiSongs("top acoustic chill")
+        val songs = fetchApiSongs("synthwave cyberpunk neon")
         emit(songs.ifEmpty { MockData.sampleSongs })
     }.flowOn(Dispatchers.IO)
 
     override fun getLikedSongs(): Flow<List<Song>> = flow {
-        val songs = fetchApiSongs("top hits")
+        val songs = fetchApiSongs("top chart hits")
         val liked = songs.filter { likedSongIds.value.contains(it.id) }
         emit(liked.ifEmpty { MockData.sampleSongs.filter { it.isLiked } })
     }.flowOn(Dispatchers.IO)
@@ -84,7 +84,7 @@ class ApiMusicRepository : MusicRepository {
     private suspend fun fetchApiSongs(searchQuery: String): List<Song> = withContext(Dispatchers.IO) {
         try {
             val encoded = URLEncoder.encode(searchQuery, "UTF-8")
-            val url = URL("https://itunes.apple.com/search?term=$encoded&entity=song&limit=25")
+            val url = URL("https://itunes.apple.com/search?term=$encoded&entity=song&limit=30")
             val connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "GET"
             connection.connectTimeout = 8000
@@ -111,15 +111,15 @@ class ApiMusicRepository : MusicRepository {
                     if (trackId.isNotBlank() && previewUrl.isNotBlank()) {
                         parsedList.add(
                             Song(
-                                id = trackId,
+                                id = "yt_$trackId",
                                 title = trackName,
                                 artist = artistName,
                                 album = collectionName,
                                 coverUrl = highResArtwork.ifBlank { rawArtwork },
                                 durationSeconds = trackMillis / 1000,
                                 streamUrl = previewUrl,
-                                isLiked = likedSongIds.value.contains(trackId),
-                                isTrending = i < 3,
+                                isLiked = likedSongIds.value.contains("yt_$trackId"),
+                                isTrending = i < 4,
                                 isRecommended = i % 2 == 0,
                                 lyrics = MockData.sampleLyricsList,
                                 genre = primaryGenre
