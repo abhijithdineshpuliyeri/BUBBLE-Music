@@ -6,7 +6,7 @@ import com.example.musify.data.model.Album
 import com.example.musify.data.model.Category
 import com.example.musify.data.model.Playlist
 import com.example.musify.data.model.Song
-import com.example.musify.data.repository.MockMusicRepository
+import com.example.musify.data.repository.ApiMusicRepository
 import com.example.musify.data.repository.MusicRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,7 +27,7 @@ data class HomeUiState(
 )
 
 class HomeViewModel(
-    private val repository: MusicRepository = MockMusicRepository()
+    private val repository: MusicRepository = ApiMusicRepository()
 ) : ViewModel() {
 
     private val _selectedCategoryId = MutableStateFlow("c1")

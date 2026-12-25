@@ -7,6 +7,7 @@ import com.example.musify.data.model.Album
 import com.example.musify.data.model.Artist
 import com.example.musify.data.model.Playlist
 import com.example.musify.data.model.Song
+import com.example.musify.data.repository.ApiMusicRepository
 import com.example.musify.data.repository.MockMusicRepository
 import com.example.musify.data.repository.MusicRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +32,7 @@ data class SearchUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModel(
-    private val repository: MusicRepository = MockMusicRepository()
+    private val repository: MusicRepository = ApiMusicRepository()
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")

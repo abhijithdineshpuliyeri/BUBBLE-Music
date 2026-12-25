@@ -7,6 +7,7 @@ data class Song(
     val album: String,
     val coverUrl: String,
     val durationSeconds: Int,
+    val streamUrl: String = "",
     val isLiked: Boolean = false,
     val isTrending: Boolean = false,
     val isRecommended: Boolean = false,

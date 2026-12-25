@@ -10,7 +10,7 @@ import com.example.musify.data.model.PlaybackUiState
 import com.example.musify.data.model.Playlist
 import com.example.musify.data.model.RepeatMode
 import com.example.musify.data.model.Song
-import com.example.musify.data.repository.MockMusicRepository
+import com.example.musify.data.repository.ApiMusicRepository
 import com.example.musify.data.repository.MusicRepository
 import com.example.musify.player.MediaPlaybackService
 import kotlinx.coroutines.Job
@@ -23,7 +23,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MusicPlayerViewModel(
-    val repository: MusicRepository = MockMusicRepository()
+    val repository: MusicRepository = ApiMusicRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlaybackUiState())

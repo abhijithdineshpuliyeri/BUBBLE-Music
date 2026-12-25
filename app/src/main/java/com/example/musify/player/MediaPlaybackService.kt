@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.support.v4.media.MediaBrowserCompat
 import android.support.v4.media.MediaMetadataCompat
@@ -28,6 +30,8 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
 
     private lateinit var mediaSession: MediaSessionCompat
     private lateinit var notificationManager: MediaNotificationManager
+    private var mediaPlayer: MediaPlayer? = null
+    private var currentSongId: String? = null
 
     private val mediaControlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -49,6 +53,8 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+
+        initMediaPlayer()
 
         mediaSession = MediaSessionCompat(this, "BubbleMusicMediaSession").apply {
             setCallback(object : MediaSessionCompat.Callback() {
@@ -100,6 +106,20 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
         )
     }
 
+    private fun initMediaPlayer() {
+        mediaPlayer = MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .build()
+            )
+            setOnCompletionListener {
+                onNextAction?.invoke()
+            }
+        }
+    }
+
     fun updatePlayback(song: Song?, isPlaying: Boolean, progressSeconds: Float) {
         val state = if (isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED
         mediaSession.setPlaybackState(
@@ -123,7 +143,36 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
                 .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, (song.durationSeconds * 1000).toLong())
                 .build()
             mediaSession.setMetadata(metadata)
+
+            // Audio Stream Handling
+            if (song.streamUrl.isNotBlank()) {
+                if (currentSongId != song.id) {
+                    currentSongId = song.id
+                    try {
+                        mediaPlayer?.reset()
+                        mediaPlayer?.setDataSource(song.streamUrl)
+                        mediaPlayer?.prepareAsync()
+                        mediaPlayer?.setOnPreparedListener { mp ->
+                            if (isPlaying) mp.start()
+                        }
+                    } catch (_: Exception) {}
+                } else {
+                    if (isPlaying) {
+                        if (mediaPlayer?.isPlaying == false) {
+                            try { mediaPlayer?.start() } catch (_: Exception) {}
+                        }
+                    } else {
+                        if (mediaPlayer?.isPlaying == true) {
+                            try { mediaPlayer?.pause() } catch (_: Exception) {}
+                        }
+                    }
+                }
+            }
         }
+
+        // Apply Volume Factor from SleepTimerManager
+        val vol = SleepTimerManager.volumeFactor.value
+        mediaPlayer?.setVolume(vol, vol)
 
         notificationManager.showNotification(song, isPlaying)
     }
@@ -146,6 +195,10 @@ class MediaPlaybackService : MediaBrowserServiceCompat() {
     override fun onDestroy() {
         try {
             unregisterReceiver(mediaControlReceiver)
+        } catch (_: Exception) {}
+        try {
+            mediaPlayer?.release()
+            mediaPlayer = null
         } catch (_: Exception) {}
         mediaSession.release()
         instance = null
